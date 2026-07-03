@@ -1,0 +1,50 @@
+name: CI blender-arrange-addon
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t blender-arrange-addon .
+
+      - name: Lint (ruff)
+        run: |
+          docker run --rm --entrypoint ruff blender-arrange-addon format --check arrange_addon tests
+          docker run --rm --entrypoint ruff blender-arrange-addon check arrange_addon tests
+
+      - name: Test — params + layout (pytest, pure Python)
+        run: docker run --rm --entrypoint python3 blender-arrange-addon -m pytest -q
+
+      - name: Test — core + addon (bpy, inside Blender)
+        run: |
+          for f in tests/bpy/test_*.py; do
+            echo "::group::$f"
+            docker run --rm --entrypoint blender blender-arrange-addon \
+              --background --factory-startup --python-exit-code 1 --python "$f"
+            echo "::endgroup::"
+          done
+
+      # docker cp instead of bind mounts: portable across native and
+      # Docker-in-Docker runners.
+      - name: Demo — headless smoke render
+        run: |
+          mkdir -p out
+          docker rm -f smoke 2>/dev/null || true
+          docker run --name smoke blender-arrange-addon \
+            --params examples/ci_smoke.json --render out/ci_smoke.png
+          docker cp smoke:/app/out/. out/
+          docker rm smoke
+
+      - name: List outputs
+        if: always()
+        run: ls -la out/
