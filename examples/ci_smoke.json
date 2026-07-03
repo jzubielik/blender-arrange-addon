@@ -1,0 +1,6 @@
+{
+  "stools": {"count": 3},
+  "glasses": {"rows": 2, "cols": 3, "jitter": 0.0},
+  "bottles": {"count": 5, "radius": 0.2},
+  "render": {"resolution_x": 320, "resolution_y": 180, "samples": 8}
+}
