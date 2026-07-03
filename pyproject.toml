@@ -1,0 +1,12 @@
+[project]
+name = "blender-arrange-addon"
+version = "1.0.0"
+description = "Deterministic object arrangement add-on (grid/curve/radial) with a dual-use core"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--ignore=tests/bpy"
