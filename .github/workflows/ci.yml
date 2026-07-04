@@ -19,8 +19,8 @@ jobs:
 
       - name: Lint (ruff)
         run: |
-          docker run --rm --entrypoint ruff blender-arrange-addon format --check arrange_addon tests
-          docker run --rm --entrypoint ruff blender-arrange-addon check arrange_addon tests
+          docker run --rm --entrypoint ruff blender-arrange-addon format --check arrange_addon tests scripts
+          docker run --rm --entrypoint ruff blender-arrange-addon check arrange_addon tests scripts
 
       - name: Test — params + layout (pytest, pure Python)
         run: docker run --rm --entrypoint python3 blender-arrange-addon -m pytest -q

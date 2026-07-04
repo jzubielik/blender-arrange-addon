@@ -181,6 +181,7 @@ def _timer():  # noqa: C901
         _frame_scene(area)
 
         import mathutils
+
         for a in bpy.context.screen.areas:
             if a.type == "VIEW_3D":
                 r3d = a.spaces.active.region_3d

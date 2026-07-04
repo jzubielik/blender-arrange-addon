@@ -10,11 +10,11 @@ docker-build:
 	docker build -t $(IMAGE) .
 
 format:
-	$(DOCKER_RUN) --entrypoint ruff $(IMAGE) format arrange_addon tests
+	$(DOCKER_RUN) --entrypoint ruff $(IMAGE) format arrange_addon tests scripts
 
 lint:
-	$(DOCKER_RUN) --entrypoint ruff $(IMAGE) format --check arrange_addon tests
-	$(DOCKER_RUN) --entrypoint ruff $(IMAGE) check arrange_addon tests
+	$(DOCKER_RUN) --entrypoint ruff $(IMAGE) format --check arrange_addon tests scripts
+	$(DOCKER_RUN) --entrypoint ruff $(IMAGE) check arrange_addon tests scripts
 
 test:
 	$(DOCKER_RUN) --entrypoint python3 $(IMAGE) -m pytest -q

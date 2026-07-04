@@ -35,7 +35,7 @@ class ARRANGE_OT_place(bpy.types.Operator):
     curve_offset: FloatProperty(name="Offset", default=0.0, subtype="DISTANCE")
     align_tangent: BoolProperty(name="Align to Tangent", default=True)
     radial_count: IntProperty(name="Count", default=7, min=1, max=256)
-    radius: FloatProperty(name="Radius", default=0.5, min=0.001, subtype="DISTANCE")
+    radius: FloatProperty(name="Radius", default=0.28, min=0.001, subtype="DISTANCE")
     start_angle: FloatProperty(name="Start Angle", default=0.0, subtype="ANGLE")
     face_center: BoolProperty(name="Face Center", default=True)
 

@@ -17,6 +17,14 @@ Three preset scenes rendered at 256 samples with AgX tone-mapping on Intel Arc G
 
 *View3D → N → Arrange tab. Three modes, F9 redo panel for live tweaking.*
 
+## Install
+
+```bash
+make zip   # → dist/arrange_addon.zip
+```
+
+Then in Blender: Edit ▸ Preferences ▸ Add-ons ▸ Install…, select `dist/arrange_addon.zip`, enable "Arrange Demo", then select a source + target object (target must be active) and use the N-panel ▸ Arrange tab.
+
 ## Architecture
 
 ```
@@ -65,12 +73,15 @@ Exit codes: `0` ok · `1` unexpected error · `2` bad params.
 
 ```bash
 make docker-build   # build the pinned Docker image
+make format         # ruff format (lint + fix)
 make lint           # ruff format --check + ruff check
 make test           # pytest (pure-Python tests, no bpy)
+make bpy-one        # blender --background --python FILE=…
 make bpy-test       # blender --background tests in Docker
 make render         # render PARAMS=… OUT=…
 make smoke          # ci_smoke.json quick render
 make ci             # docker-build lint test bpy-test smoke
+make zip            # bundle add-on → dist/arrange_addon.zip
 make ui-shot        # host Blender + xvfb → renders/ui_panel.png
 ```
 

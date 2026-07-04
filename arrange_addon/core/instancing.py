@@ -32,10 +32,6 @@ def bbox_top_frame(obj: bpy.types.Object) -> tuple[Vector, float, float, float]:
     return center, max(xs) - min(xs), max(ys) - min(ys), max(zs)
 
 
-def bbox_bottom_z(obj: bpy.types.Object) -> float:
-    return min(c.z for c in bbox_corners_world(obj))
-
-
 def bbox_center(obj: bpy.types.Object) -> Vector:
     center, _w, _d, _zt = bbox_top_frame(obj)
     return center
