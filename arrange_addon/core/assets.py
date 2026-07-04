@@ -81,8 +81,8 @@ def make_stool(name: str) -> bpy.types.Object:
         bm,
         name,
         [
-            _material("StoolSeat", (0.45, 0.26, 0.12), roughness=0.5),
-            _material("StoolLegs", (0.08, 0.08, 0.09), metallic=0.9, roughness=0.35),
+            _material("StoolSeat", (0.62, 0.38, 0.18), roughness=0.45),
+            _material("StoolLegs", (0.10, 0.10, 0.11), metallic=0.9, roughness=0.35),
         ],
     )
 
@@ -249,21 +249,23 @@ def make_room() -> bpy.types.Object:
 
 def add_bar_lights() -> list[bpy.types.Object]:
     out = []
+    # Key over counter: warm overhead
     key = bpy.data.lights.new("BarKey", "AREA")
-    key.energy = 120.0
+    key.energy = 180.0
     key.color = (1.0, 0.75, 0.5)
-    key.size = 2.6
+    key.size = 4.0
     key_obj = bpy.data.objects.new("BarKey", key)
-    key_obj.location = (0.0, 0.4, 2.6)
+    key_obj.location = (0.0, -0.4, 2.8)
     out.append(_link(key_obj))
 
+    # Fill from front-right high: covers stool area and right side
     fill = bpy.data.lights.new("BarFill", "AREA")
-    fill.energy = 40.0
-    fill.color = (0.6, 0.7, 1.0)
-    fill.size = 3.0
+    fill.energy = 90.0
+    fill.color = (0.7, 0.75, 1.0)
+    fill.size = 4.5
     fill_obj = bpy.data.objects.new("BarFill", fill)
-    fill_obj.location = (-2.5, -2.5, 2.0)
-    fill_obj.rotation_euler = (math.radians(45), 0.0, math.radians(-135))
+    fill_obj.location = (2.5, -2.5, 3.5)
+    fill_obj.rotation_euler = (math.radians(30), 0.0, math.radians(-30))
     out.append(_link(fill_obj))
 
     bm = bmesh.new()
@@ -272,7 +274,7 @@ def add_bar_lights() -> list[bpy.types.Object]:
         v.co.x *= 2.6
         v.co.y *= 0.04
         v.co.z *= 0.02
-    strip = _to_object(bm, "ShelfGlow", [_material("GlowStrip", (1.0, 0.55, 0.25), emission=8.0)])
+    strip = _to_object(bm, "ShelfGlow", [_material("GlowStrip", (1.0, 0.55, 0.25), emission=2.5)])
     strip.location = (0.0, 1.78, 1.46)
     out.append(_link(strip))
     return out

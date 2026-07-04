@@ -68,7 +68,7 @@ class RenderParams:
     resolution_x: int = 1920
     resolution_y: int = 1080
     samples: int = 256
-    exposure: float = -0.4  # AgX view-transform exposure
+    exposure: float = -0.2  # AgX view-transform exposure
     fstop: float = 2.8  # camera DOF aperture
 
     def validate(self) -> None:
