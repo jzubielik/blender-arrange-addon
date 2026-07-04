@@ -60,7 +60,6 @@ def make_stool(name: str) -> bpy.types.Object:
         depth=0.04,
         matrix=Matrix.Translation((0, 0, 0.65)),
     )
-    seat_faces = len(bm.faces)
     for k in range(4):
         ang = math.pi / 4 + k * math.pi / 2
         x, y = 0.12 * math.cos(ang), 0.12 * math.sin(ang)
@@ -74,14 +73,17 @@ def make_stool(name: str) -> bpy.types.Object:
             depth=0.63,
             matrix=Matrix.Translation((x, y, 0.315)) @ tilt,
         )
+    bm.verts.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
-    for i, f in enumerate(bm.faces):
-        f.material_index = 0 if i < seat_faces else 1
+    # Assign material by face center Z: seat disk is at z≈0.65, legs below
+    for f in bm.faces:
+        cz = sum(v.co.z for v in f.verts) / len(f.verts)
+        f.material_index = 0 if cz > 0.55 else 1
     return _to_object(
         bm,
         name,
         [
-            _material("StoolSeat", (0.62, 0.38, 0.18), roughness=0.45),
+            _material("StoolSeat", (0.72, 0.42, 0.18), roughness=0.5),
             _material("StoolLegs", (0.10, 0.10, 0.11), metallic=0.9, roughness=0.35),
         ],
     )
@@ -232,9 +234,21 @@ def make_room() -> bpy.types.Object:
         v.co.z *= 3.0
         v.co.y += 2.4
         v.co.z += 1.5
+    # right side wall (+X side) to close the void visible from camera
+    bmesh.ops.create_cube(bm, size=1.0)
+    bm.verts.ensure_lookup_table()
+    for v in bm.verts[-8:]:
+        v.co.x *= 0.05
+        v.co.y *= 6.0
+        v.co.z *= 3.0
+        v.co.x += 2.2
+        v.co.z += 1.5
     bm.faces.ensure_lookup_table()
     for i, f in enumerate(bm.faces):
-        f.material_index = 0 if i < floor_faces else 1
+        if i < floor_faces:
+            f.material_index = 0
+        else:
+            f.material_index = 1
     return _link(
         _to_object(
             bm,
@@ -251,7 +265,7 @@ def add_bar_lights() -> list[bpy.types.Object]:
     out = []
     # Key over counter: warm overhead
     key = bpy.data.lights.new("BarKey", "AREA")
-    key.energy = 180.0
+    key.energy = 250.0
     key.color = (1.0, 0.75, 0.5)
     key.size = 4.0
     key_obj = bpy.data.objects.new("BarKey", key)
@@ -260,13 +274,22 @@ def add_bar_lights() -> list[bpy.types.Object]:
 
     # Fill from front-right high: covers stool area and right side
     fill = bpy.data.lights.new("BarFill", "AREA")
-    fill.energy = 90.0
+    fill.energy = 120.0
     fill.color = (0.7, 0.75, 1.0)
     fill.size = 4.5
     fill_obj = bpy.data.objects.new("BarFill", fill)
     fill_obj.location = (2.5, -2.5, 3.5)
     fill_obj.rotation_euler = (math.radians(30), 0.0, math.radians(-30))
     out.append(_link(fill_obj))
+
+    # Stool fill: point light close to stool row — omnidirectional, hits tops from all sides
+    stool_fill = bpy.data.lights.new("StoolFill", "POINT")
+    stool_fill.energy = 30.0
+    stool_fill.color = (1.0, 0.75, 0.5)
+    stool_fill.shadow_soft_size = 0.5
+    stool_obj = bpy.data.objects.new("StoolFill", stool_fill)
+    stool_obj.location = (0.0, -0.6, 1.5)
+    out.append(_link(stool_obj))
 
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)

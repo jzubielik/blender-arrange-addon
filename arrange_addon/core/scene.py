@@ -58,8 +58,8 @@ def _setup_camera(render: RenderParams) -> None:
     obj = bpy.data.objects.new("Camera", cam)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.scene.camera = obj
-    obj.location = (-2.6, -2.9, 1.35)
-    look_at = Vector((0.4, 0.4, 1.0))
+    obj.location = (-2.0, -2.7, 1.4)
+    look_at = Vector((1.1, 0.5, 1.0))
     obj.rotation_euler = (look_at - obj.location).to_track_quat("-Z", "Y").to_euler()
     cam.dof.focus_distance = (look_at - obj.location).length
 
