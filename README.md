@@ -4,7 +4,7 @@ A Blender 5.1 add-on that places one object onto another in three modes — grid
 
 ## Renders
 
-Three preset scenes rendered at 256 samples with AgX tone-mapping on Intel Arc GPU:
+Three preset scenes rendered at 256 samples with AgX tone-mapping:
 
 | `bar_default` | `bar_cozy` | `bar_party` |
 |---|---|---|
@@ -68,6 +68,10 @@ blender --background --factory-startup --python-exit-code 1 \
 ```
 
 Exit codes: `0` ok · `1` unexpected error · `2` bad params.
+
+`--gpu` targets Cycles' oneAPI backend (Intel GPUs) and falls back to CPU with a warning
+on other hardware — adjust `configure_render()` for CUDA/OptiX/HIP. Add
+`--blend out/scene.blend` to save the generated scene for inspection in the Blender UI.
 
 ## Make targets
 
