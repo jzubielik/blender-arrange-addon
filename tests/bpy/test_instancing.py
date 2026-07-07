@@ -76,6 +76,17 @@ def main():
         raise AssertionError("curve mode with a MESH target must raise ParamsError")
     except ParamsError:
         pass
+
+    # Idempotent per mode: re-running the same mode replaces its result rather
+    # than accumulating orphans (regression: F9 redo left Arrange_grid.NNN behind,
+    # piling instances to 24 where 16 was intended).
+    before = count_instances()
+    arrange(source, target, "grid", GridParams(rows=2, cols=4, margin=0.2))  # was 2x3
+    grid_objs = [o for o in bpy.data.objects if o.name.startswith("Arrange_grid")]
+    assert len(grid_objs) == 1, (
+        f"grid must not accumulate objects, got {[o.name for o in grid_objs]}"
+    )
+    assert count_instances() == before - 6 + 8, "grid re-run must replace, not add"
     print("OK instancing")
 
 
