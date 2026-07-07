@@ -63,13 +63,19 @@ def curve_polyline(obj: bpy.types.Object) -> list[tuple[float, float, float]]:
     return [tuple(verts[i]) for i in order]
 
 
-def placements_to_points(name: str, placements: list[Placement]) -> bpy.types.Object:
-    mesh = bpy.data.meshes.new(name)
+def _fill_points_mesh(mesh: bpy.types.Mesh, placements: list[Placement]) -> None:
+    """(Re)populate a points mesh with placement positions + a `yaw` attribute."""
+    mesh.clear_geometry()
     mesh.from_pydata([p.position for p in placements], [], [])
     mesh.update()
-    attr = mesh.attributes.new("yaw", "FLOAT", "POINT")
+    attr = mesh.attributes.get("yaw") or mesh.attributes.new("yaw", "FLOAT", "POINT")
     for i, p in enumerate(placements):
         attr.data[i].value = p.yaw
+
+
+def placements_to_points(name: str, placements: list[Placement]) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
+    _fill_points_mesh(mesh, placements)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     return obj
@@ -145,10 +151,25 @@ def arrange(
     else:
         raise ParamsError(f"unknown mode {mode!r} (grid|curve|radial)")
 
-    points = placements_to_points(f"Arrange_{mode}", placements)
-    ng = build_instance_group()
-    mod = points.modifiers.new("Instancer", "NODES")
-    mod.node_group = ng
+    # Idempotent: REUSE the prior result for this mode rather than deleting it.
+    # The operator is REGISTER|UNDO, so an F9 redo re-runs execute(); a plain
+    # create-every-time left Arrange_<mode>.NNN orphans (instances piled up: 24
+    # where 16 was intended). We overwrite the existing object's mesh in place
+    # instead of remove()+create — deleting ID-data the viewport/redo panel is
+    # still holding crashed Blender in the GUI, and reuse sidesteps that entirely.
+    name = f"Arrange_{mode}"
+    points = bpy.data.objects.get(name)
+    if points is not None and points.type == "MESH":
+        _fill_points_mesh(points.data, placements)
+        mod = points.modifiers.get("Instancer") or points.modifiers.new("Instancer", "NODES")
+        if mod.node_group is None:
+            mod.node_group = build_instance_group()
+    else:
+        points = placements_to_points(name, placements)
+        mod = points.modifiers.new("Instancer", "NODES")
+        mod.node_group = build_instance_group()
+
+    ng = mod.node_group
     for item in ng.interface.items_tree:
         if item.item_type == "SOCKET" and item.in_out == "INPUT" and item.name == _SOURCE_SOCKET:
             mod[item.identifier] = source
