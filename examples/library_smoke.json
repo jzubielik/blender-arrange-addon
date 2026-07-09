@@ -1,0 +1,5 @@
+{
+  "scene": "library",
+  "books": 8,
+  "render": {"resolution_x": 320, "resolution_y": 180, "samples": 8}
+}

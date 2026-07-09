@@ -1,0 +1,6 @@
+{
+  "scene": "library",
+  "books": 20,
+  "shelf": {"lean": "every_n", "lean_every": 5, "gap": 0.001},
+  "render": {"samples": 256, "fstop": 2.0}
+}
