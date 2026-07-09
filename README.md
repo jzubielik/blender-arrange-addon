@@ -11,11 +11,33 @@ Three preset scenes rendered at 256 samples with AgX tone-mapping:
 | ![bar_default](renders/bar_default.png) | ![bar_cozy](renders/bar_cozy.png) | ![bar_party](renders/bar_party.png) |
 | 5 stools · 2×6 glasses · 7 bottles | 3 stools · 1×5 glasses · 5 bottles · f/1.8 DOF | 7 stools · 3×8 glasses · 10 bottles |
 
+## Stack & Shelf
+
+Two ray-cast-driven modes: **Stack** drops elements onto whatever is below
+(resting height from BVH ray casts, sloped supports rejected by a fitted
+support plane), **Shelf** packs elements side by side with true contact and a
+parametric lean — the contact point comes from lateral casts, so books can
+lean on a Suzanne bookend as easily as on each other. All spatial relations
+go through one injected `SupportQuery` interface: the same algorithms run
+against Blender's BVH in production and an analytic box world in pytest.
+
+| `library_default` | `library_seed` | `stack_plates` |
+|---|---|---|
+| ![library_default](renders/library_default.png) | ![library_seed](renders/library_seed.png) | ![stack_plates](renders/stack_plates.png) |
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python arrange_addon/headless/run.py -- \
+  --params examples/library_default.json --render out/library.png --gpu
+```
+
 ## UI Panel
 
 ![Arrange panel with 3×4 cone grid](renders/ui_panel.png)
 
-*View3D → N → Arrange tab. Three modes, F9 redo panel for live tweaking.*
+*View3D → N → Arrange tab. Three modes, F9 redo panel for live tweaking.
+A second "Stack / Shelf" section runs the ray-cast placement modes over a
+multi-selection (sources) plus one active object (target).*
 
 ## Install
 
@@ -33,18 +55,23 @@ arrange_addon/
     params.py       # Pure-Python dataclasses — no bpy, fully pytest-testable
     layout.py       # Placement math: grid / polyline / radial (pure)
     instancing.py   # Geometry Nodes instancer built in code
-    assets.py       # Procedural bar props (bmesh) + lights
-    scene.py        # Bar hero scene assembly
+    support.py      # SupportQuery interface + BoxWorld pytest stub (pure)
+    placing.py      # Stack & shelf algorithms over an injected SupportQuery
+    assets.py       # Procedural bar/library props (bmesh) + lights
+    scene.py        # Bar & library hero scene assembly
+  bpy_support.py    # BVH adapter for SupportQuery + stack/shelf entrypoints
   ui/
     panel.py        # N-sidebar panel (bl_category = "Arrange")
-    operators.py    # ARRANGE_OT_place — wraps core, exposes F9 redo
+    operators.py    # ARRANGE_OT_place / ARRANGE_OT_stack — wraps core, F9 redo
     registration.py # register() / unregister()
   headless/
     run.py          # CLI entrypoint (blender --background --python run.py)
 examples/
-  bar_default.json  # Default preset (5 stools, 2×6 glasses, 7 bottles)
-  bar_cozy.json     # Intimate setting (3 stools, soft DOF)
-  bar_party.json    # Busy bar (7 stools, 3×8 glasses grid)
+  bar_default.json     # Default preset (5 stools, 2×6 glasses, 7 bottles)
+  bar_cozy.json        # Intimate setting (3 stools, soft DOF)
+  bar_party.json       # Busy bar (7 stools, 3×8 glasses grid)
+  library_default.json # 20 books packed onto a two-level shelf, Suzanne bookend
+  stack_plates.json    # 6 plates stacked on the bar counter (ray-cast Stack mode)
 ```
 
 ## How it works
