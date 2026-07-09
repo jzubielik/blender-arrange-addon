@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import bpy
 
-from .operators import ARRANGE_OT_place
+from .operators import ARRANGE_OT_place, ARRANGE_OT_stack
 from .panel import ARRANGE_PT_panel
 
-_CLASSES = (ARRANGE_OT_place, ARRANGE_PT_panel)
+_CLASSES = (ARRANGE_OT_place, ARRANGE_OT_stack, ARRANGE_PT_panel)
 
 
 def register() -> None:

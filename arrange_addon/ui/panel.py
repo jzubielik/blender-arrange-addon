@@ -32,3 +32,9 @@ class ARRANGE_PT_panel(bpy.types.Panel):
         if not curve_ok:
             layout.label(text="Along Curve needs a curve target", icon="INFO")
         layout.label(text="Tweak live in the F9 panel", icon="INFO")
+
+        layout.separator()
+        layout.label(text="Stack / Shelf (multi-select sources)")
+        col2 = layout.column(align=True)
+        col2.operator("arrange.stack", text="Stack on Top", icon="SORTSIZE").mode = "STACK"
+        col2.operator("arrange.stack", text="Pack on Shelf", icon="BOOKMARKS").mode = "SHELF"

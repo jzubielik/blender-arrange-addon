@@ -3,11 +3,20 @@ F9/redo panel gives live parameter tweaking for free (REGISTER + UNDO)."""
 
 from __future__ import annotations
 
+import math
+
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
 from ..core.instancing import arrange
-from ..core.params import CurveParams, GridParams, ParamsError, RadialParams
+from ..core.params import (
+    CurveParams,
+    GridParams,
+    ParamsError,
+    RadialParams,
+    ShelfParams,
+    StackParams,
+)
 
 
 class ARRANGE_OT_place(bpy.types.Operator):
@@ -68,8 +77,6 @@ class ARRANGE_OT_place(bpy.types.Operator):
                 )
                 points = arrange(source, target, "curve", params)
             else:
-                import math
-
                 params = RadialParams(
                     count=self.radial_count,
                     radius=self.radius,
@@ -101,3 +108,96 @@ class ARRANGE_OT_place(bpy.types.Operator):
             layout.prop(self, "radius")
             layout.prop(self, "start_angle")
             layout.prop(self, "face_center")
+
+
+class ARRANGE_OT_stack(bpy.types.Operator):
+    """Stack the selected objects on, or shelf-pack them along, the active object"""
+
+    bl_idname = "arrange.stack"
+    bl_label = "Stack / Shelf"
+    bl_options = {"REGISTER", "UNDO"}
+
+    mode: EnumProperty(
+        name="Mode",
+        items=[
+            ("STACK", "Stack on Top", "Drop elements onto whatever is below"),
+            ("SHELF", "Pack on Shelf", "Side-by-side along the target with contact"),
+        ],
+        default="STACK",
+    )
+    count: IntProperty(name="Count", default=5, min=1, max=256)
+    jitter: FloatProperty(name="Jitter", default=0.0, min=0.0, subtype="DISTANCE")
+    seed: IntProperty(name="Seed", default=0, min=0)
+    gap: FloatProperty(name="Gap", default=0.002, min=0.0, subtype="DISTANCE")
+    lean_angle: FloatProperty(
+        name="Lean Angle",
+        default=math.radians(12.0),
+        min=0.0,
+        max=math.radians(89.0),
+        subtype="ANGLE",
+    )
+    lean: EnumProperty(
+        name="Lean",
+        items=[
+            ("none", "None", "All elements vertical"),
+            ("last", "Last", "Only the final element leans"),
+            ("every_n", "Every Nth", "Every Nth element leans"),
+        ],
+        default="last",
+    )
+    lean_every: IntProperty(name="Every", default=4, min=2, max=64)
+
+    @classmethod
+    def poll(cls, context):
+        return (
+            context.mode == "OBJECT"
+            and len(context.selected_objects) >= 2
+            and context.active_object in context.selected_objects
+        )
+
+    def execute(self, context):
+        from ..bpy_support import run_shelf, run_stack
+
+        target = context.active_object
+        sources = [o for o in context.selected_objects if o != target and o.type == "MESH"]
+        if not sources:
+            self.report({"ERROR"}, "select at least one MESH source besides the target")
+            return {"CANCELLED"}
+        try:
+            if self.mode == "STACK":
+                params = StackParams(count=self.count, jitter=self.jitter, seed=self.seed)
+                params.validate("stack")
+                result = run_stack(sources, target, params)
+            else:
+                params = ShelfParams(
+                    gap=self.gap,
+                    lean_angle=math.degrees(self.lean_angle),
+                    lean=self.lean,
+                    lean_every=self.lean_every,
+                    seed=self.seed,
+                )
+                params.validate("shelf")
+                result = run_shelf(sources, target, params)
+        except ParamsError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        if not result.placed:
+            self.report({"ERROR"}, "nothing placed — nothing fits or no support hit")
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{len(result.placed)} placed, {len(result.skipped)} skipped")
+        return {"FINISHED"}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, "mode")
+        layout.prop(self, "seed")
+        if self.mode == "STACK":
+            layout.prop(self, "count")
+            layout.prop(self, "jitter")
+        else:
+            layout.prop(self, "gap")
+            layout.prop(self, "lean")
+            if self.lean != "none":
+                layout.prop(self, "lean_angle")
+            if self.lean == "every_n":
+                layout.prop(self, "lean_every")
