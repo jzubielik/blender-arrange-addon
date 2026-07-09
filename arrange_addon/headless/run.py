@@ -30,18 +30,52 @@ def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     args = _parse(argv)
 
+    import json
+
     import bpy
 
-    from arrange_addon.core.params import BarParams, ParamsError
-    from arrange_addon.core.scene import build_bar_scene, configure_render, render_to
+    from arrange_addon.core.params import (
+        BarParams,
+        LibraryParams,
+        ParamsError,
+        StackPlatesParams,
+    )
+    from arrange_addon.core.scene import (
+        build_bar_scene,
+        build_library_scene,
+        build_stack_plates_scene,
+        configure_render,
+        render_to,
+    )
 
+    scenes = {
+        "bar": (BarParams, build_bar_scene),
+        "library": (LibraryParams, build_library_scene),
+        "stack_plates": (StackPlatesParams, build_stack_plates_scene),
+    }
     try:
-        params = BarParams.from_json(Path(args.params))
-    except (ParamsError, FileNotFoundError) as exc:
+        raw = json.loads(Path(args.params).read_text())
+        kind = raw.pop("scene", "bar")
+        if kind not in scenes:
+            raise ParamsError(f"unknown scene {kind!r} (known: {sorted(scenes)})")
+        cls, builder = scenes[kind]
+        params = cls.from_dict(raw)
+    except (ParamsError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"[arrange] invalid params: {exc}", file=sys.stderr)
         sys.exit(2)
 
-    build_bar_scene(params)
+    result = builder(params)
+    if result is not None:
+        print(f"[arrange] {len(result.placed)} placed, {len(result.skipped)} skipped")
+        if result.skipped:
+            print(f"[arrange] skipped element indices: {result.skipped}", file=sys.stderr)
+        if not result.placed:
+            print(
+                "[arrange] nothing placed — params make no sense for this scene",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+
     configure_render(bpy.context.scene, params.render, gpu=args.gpu)
     if args.blend:
         Path(args.blend).parent.mkdir(parents=True, exist_ok=True)

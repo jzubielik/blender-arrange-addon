@@ -8,9 +8,11 @@ from arrange_addon.core.params import (
     BarParams,
     CurveParams,
     GridParams,
+    LibraryParams,
     ParamsError,
     RadialParams,
     StackParams,
+    StackPlatesParams,
     ShelfParams,
 )
 
@@ -108,3 +110,20 @@ def test_shelf_params_rejects_bad_values():
     ):
         with pytest.raises(ParamsError):
             bad.validate("shelf")
+
+
+def test_library_params_partial_merge_and_unknown_keys():
+    p = LibraryParams.from_dict({"books": 8, "shelf": {"lean": "none"}})
+    assert p.books == 8 and p.shelf.lean == "none"
+    assert p.shelf.gap == LibraryParams().shelf.gap  # untouched default survives
+    with pytest.raises(ParamsError):
+        LibraryParams.from_dict({"bookz": 1})
+    with pytest.raises(ParamsError):
+        LibraryParams.from_dict({"shelf": {"lean": "sometimes"}})
+
+
+def test_stack_plates_params_defaults():
+    p = StackPlatesParams.from_dict({})
+    assert p.plates.count >= 1
+    with pytest.raises(ParamsError):
+        StackPlatesParams.from_dict({"plates": {"count": 0}})

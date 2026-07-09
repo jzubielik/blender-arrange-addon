@@ -145,30 +145,90 @@ class BarParams:
 
     @classmethod
     def from_dict(cls, data: dict) -> "BarParams":
-        base = cls()
-        _reject_unknown(data, {f.name for f in fields(cls)}, "params")
-        kwargs: dict = {}
-        for key, value in data.items():
-            default_inst = getattr(base, key)
-            if hasattr(default_inst, "__dataclass_fields__"):
-                _reject_unknown(value, set(default_inst.__dataclass_fields__), key)
-                kwargs[key] = replace(default_inst, **value)
-            else:
-                kwargs[key] = value
-        params = replace(base, **kwargs)
-        params.validate()
-        return params
+        return _merge_from_dict(cls, data)
 
     @classmethod
     def from_json(cls, path: Path) -> "BarParams":
-        try:
-            data = json.loads(Path(path).read_text())
-        except json.JSONDecodeError as exc:
-            raise ParamsError(f"{path} is not valid JSON: {exc}") from exc
-        return cls.from_dict(data)
+        return _load_json(cls, path)
+
+
+@dataclass(frozen=True)
+class LibraryParams:
+    books: int = 20
+    book_seed: int = 3
+    shelf: ShelfParams = field(
+        default_factory=lambda: ShelfParams(lean="every_n", lean_every=5, gap=0.001, seed=2)
+    )
+    render: RenderParams = field(default_factory=RenderParams)
+
+    def validate(self) -> None:
+        if self.books < 1:
+            raise ParamsError(f"books must be >= 1, got {self.books}")
+        self.shelf.validate("shelf")
+        self.render.validate()
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "LibraryParams":
+        return _merge_from_dict(cls, data)
+
+    @classmethod
+    def from_json(cls, path: Path) -> "LibraryParams":
+        return _load_json(cls, path)
+
+
+@dataclass(frozen=True)
+class StackPlatesParams:
+    plates: StackParams = field(
+        default_factory=lambda: StackParams(
+            count=6, jitter=0.004, foot_samples=5, seed=4, center_x=0.55, center_y=0.15
+        )
+    )
+    render: RenderParams = field(default_factory=RenderParams)
+
+    def validate(self) -> None:
+        self.plates.validate("plates")
+        self.render.validate()
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "StackPlatesParams":
+        return _merge_from_dict(cls, data)
+
+    @classmethod
+    def from_json(cls, path: Path) -> "StackPlatesParams":
+        return _load_json(cls, path)
 
 
 def _reject_unknown(data: dict, known: set[str], where: str) -> None:
     unknown = sorted(set(data) - known)
     if unknown:
         raise ParamsError(f"unknown key(s) {unknown} in '{where}' (known: {sorted(known)})")
+
+
+def _merge_from_dict(cls, data: dict):
+    base = cls()
+    _reject_unknown(data, {f.name for f in fields(cls)}, "params")
+    kwargs: dict = {}
+    for key, value in data.items():
+        default_inst = getattr(base, key)
+        if hasattr(default_inst, "__dataclass_fields__"):
+            _reject_unknown(value, set(default_inst.__dataclass_fields__), key)
+            kwargs[key] = replace(default_inst, **value)
+        else:
+            kwargs[key] = value
+    params = replace(base, **kwargs)
+    params.validate()
+    return params
+
+
+def _load_json(cls, path: Path):
+    try:
+        data = json.loads(Path(path).read_text())
+    except json.JSONDecodeError as exc:
+        raise ParamsError(f"{path} is not valid JSON: {exc}") from exc
+    return _merge_from_dict(cls, data)

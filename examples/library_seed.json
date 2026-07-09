@@ -1,0 +1,7 @@
+{
+  "scene": "library",
+  "books": 20,
+  "book_seed": 40,
+  "shelf": {"seed": 7, "lean": "every_n", "lean_every": 5, "gap": 0.001},
+  "render": {"samples": 256, "fstop": 2.0}
+}

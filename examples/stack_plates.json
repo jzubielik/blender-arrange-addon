@@ -1,0 +1,5 @@
+{
+  "scene": "stack_plates",
+  "plates": {"count": 6},
+  "render": {"samples": 256}
+}

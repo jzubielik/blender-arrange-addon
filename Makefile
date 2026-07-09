@@ -36,6 +36,7 @@ render:
 
 smoke:
 	$(MAKE) render PARAMS=examples/ci_smoke.json OUT=out/ci_smoke.png
+	$(MAKE) render PARAMS=examples/library_smoke.json OUT=out/library_smoke.png
 
 ci: docker-build lint test bpy-test smoke
 
