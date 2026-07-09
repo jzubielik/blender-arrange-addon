@@ -44,6 +44,12 @@ class SupportQuery(Protocol):
     def add_item(self, index: int, position: Vec3, yaw: float, tilt: float) -> None:
         """Register item `index` as placed so subsequent casts see it."""
 
+    def overlaps(self, index: int, position: Vec3, yaw: float, tilt: float) -> bool:
+        """Would item `index` placed at this transform intersect existing geometry?
+
+        Strictly: exact contact / a zero gap does NOT count as overlap.
+        """
+
 
 def add3(a: Vec3, b: Vec3) -> Vec3:
     return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
@@ -106,6 +112,69 @@ class _Box:
         )
 
 
+def _cross3(a: Vec3, b: Vec3) -> Vec3:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def _dot3(a: Vec3, b: Vec3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _norm3(a: Vec3) -> Vec3:
+    n = math.sqrt(_dot3(a, a))
+    if n < _EPS:
+        return (0.0, 0.0, 0.0)
+    return (a[0] / n, a[1] / n, a[2] / n)
+
+
+def _obb_axes(yaw: float, tilt: float) -> list[Vec3]:
+    """World-space unit face normals of an OBB rotated by Rz(yaw) @ Ry(tilt)."""
+    return [
+        rotate_zy(yaw, tilt, (1.0, 0.0, 0.0)),
+        rotate_zy(yaw, tilt, (0.0, 1.0, 0.0)),
+        rotate_zy(yaw, tilt, (0.0, 0.0, 1.0)),
+    ]
+
+
+def _obb_overlap_depth(
+    center_a: Vec3,
+    size_a: Vec3,
+    axes_a: list[Vec3],
+    center_b: Vec3,
+    size_b: Vec3,
+    axes_b: list[Vec3],
+) -> float:
+    """Minimum SAT axis overlap of two OBBs; <= 0 (or ~0) means separated/touching.
+
+    Tests the 15 canonical SAT axes for OBB-vs-OBB: each box's 3 face normals,
+    plus the 9 pairwise cross products of their edge directions. Returns the
+    smallest positive overlap found across all axes that showed overlap (i.e.
+    the true penetration depth), or a value <= 0 the first time a separating
+    axis is found.
+    """
+    d = sub3(center_b, center_a)
+    min_overlap = math.inf
+    axes: list[Vec3] = list(axes_a) + list(axes_b)
+    for a in axes_a:
+        for b in axes_b:
+            axes.append(_norm3(_cross3(a, b)))
+    for axis in axes:
+        if _dot3(axis, axis) < _EPS:
+            continue  # degenerate cross product (parallel edges): skip
+        proj_d = abs(_dot3(d, axis))
+        ra = sum(size_a[i] / 2 * abs(_dot3(axes_a[i], axis)) for i in range(3))
+        rb = sum(size_b[i] / 2 * abs(_dot3(axes_b[i], axis)) for i in range(3))
+        overlap = ra + rb - proj_d
+        if overlap <= 0:
+            return overlap  # separating axis found: definitely not overlapping
+        min_overlap = min(min_overlap, overlap)
+    return min_overlap
+
+
 class BoxWorld:
     """Test stub: optional floor plane at floor_z plus oriented boxes."""
 
@@ -123,6 +192,23 @@ class BoxWorld:
         center = add3(position, rotate_zy(yaw, tilt, (0.0, 0.0, it.height / 2)))
         self._boxes.append(_Box(center, (it.width, it.depth, it.height), yaw, tilt))
         self.placed.append((index, position, yaw, tilt))
+
+    def overlaps(self, index: int, position: Vec3, yaw: float, tilt: float) -> bool:
+        it = self._items[index]
+        center = add3(position, rotate_zy(yaw, tilt, (0.0, 0.0, it.height / 2)))
+        size = (it.width, it.depth, it.height)
+        axes = _obb_axes(yaw, tilt)
+        for box in self._boxes:
+            box_axes = _obb_axes(box.yaw, box.tilt)
+            depth = _obb_overlap_depth(center, size, axes, box.center, box.size, box_axes)
+            if depth > 1e-6:
+                return True
+        if self.floor_z is not None:
+            half_extents = [size[i] / 2 * abs(axes[i][2]) for i in range(3)]
+            lowest_z = center[2] - sum(half_extents)
+            if lowest_z < self.floor_z - 1e-6:
+                return True
+        return False
 
     def cast(self, origin: Vec3, direction: Vec3) -> Hit | None:
         best: Hit | None = None

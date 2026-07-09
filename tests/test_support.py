@@ -55,3 +55,49 @@ def test_add_item_becomes_castable_and_recorded():
     hit = w.cast((0.0, 0.0, 3.0), DOWN)
     assert math.isclose(hit.point[2], 1.4)
     assert w.placed == [(0, (0.0, 0.0, 1.0), 0.0, 0.0)]
+
+
+# --- overlaps() : general OBB-vs-OBB SAT ------------------------------------
+
+
+def test_overlaps_separated_boxes_false():
+    it = Item(width=0.2, depth=0.2, height=0.2)
+    w = BoxWorld([it])
+    w.add_static_box(center=(0.0, 0.0, 0.1), size=(0.2, 0.2, 0.2))
+    # candidate box centered far away on X: no overlap
+    assert w.overlaps(0, (1.0, 0.0, 0.0), 0.0, 0.0) is False
+
+
+def test_overlaps_exactly_touching_false():
+    it = Item(width=0.2, depth=0.2, height=0.2)
+    w = BoxWorld([it])
+    w.add_static_box(center=(0.0, 0.0, 0.1), size=(0.2, 0.2, 0.2))
+    # static box spans x in [-0.1, 0.1]; candidate origin (bottom-center) at
+    # x=0.2 puts its box spanning x in [0.1, 0.3] -- faces exactly coincide.
+    assert w.overlaps(0, (0.2, 0.0, 0.0), 0.0, 0.0) is False
+
+
+def test_overlaps_penetrating_true():
+    it = Item(width=0.2, depth=0.2, height=0.2)
+    w = BoxWorld([it])
+    w.add_static_box(center=(0.0, 0.0, 0.1), size=(0.2, 0.2, 0.2))
+    # candidate shifted only 0.15 in X (< 0.2 sum of half-widths): overlaps
+    assert w.overlaps(0, (0.15, 0.0, 0.0), 0.0, 0.0) is True
+
+
+def test_overlaps_penetrating_with_tilt_true():
+    it = Item(width=0.2, depth=0.2, height=0.4)
+    w = BoxWorld([it])
+    w.add_static_box(center=(0.0, 0.0, 0.1), size=(0.4, 0.4, 0.2))
+    # candidate leans 45 deg toward the static box, placed close enough that
+    # its tilted silhouette dips into the static box.
+    assert w.overlaps(0, (0.15, 0.0, 0.0), 0.0, math.radians(45.0)) is True
+
+
+def test_overlaps_below_floor_true():
+    it = Item(width=0.2, depth=0.2, height=0.2)
+    w = BoxWorld([it], floor_z=0.0)
+    # placing the item's origin below the floor sinks its whole box under it
+    assert w.overlaps(0, (5.0, 5.0, -0.05), 0.0, 0.0) is True
+    # resting exactly on the floor is not an overlap
+    assert w.overlaps(0, (5.0, 5.0, 0.0), 0.0, 0.0) is False

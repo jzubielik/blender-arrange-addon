@@ -17,14 +17,31 @@ def _select(objs, active):
     bpy.context.view_layer.objects.active = active
 
 
+def _box_source(name, w, d, h, location):
+    """Book/crate-like source: origin at bottom-center, base at Z=0.
+
+    item_of/add_item/overlaps all assume this convention (see
+    core/support.py); a plain primitive_cube_add is center-origin, which
+    sinks half the mesh below the surface it's placed on.
+    """
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0))
+    obj = bpy.context.active_object
+    obj.name = name
+    for v in obj.data.vertices:
+        v.co.x *= w
+        v.co.y *= d
+        v.co.z = v.co.z * h + h / 2
+    obj.location = location
+    return obj
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     arrange_addon.register()
     try:
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.5))
         counter = bpy.context.active_object
-        bpy.ops.mesh.primitive_cube_add(size=0.1, location=(5.0, 5.0, 0.05))
-        crate = bpy.context.active_object
+        crate = _box_source("Crate", 0.1, 0.1, 0.1, (5.0, 5.0, 0.0))
 
         # STACK: 4 crates on the counter
         _select([counter, crate], active=counter)
@@ -41,12 +58,8 @@ def main():
         assert result == {"FINISHED"} and len(made) == 2
 
         # SHELF: two books on a board
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 3.0, 0.0))
-        board = bpy.context.active_object
-        board.scale = (0.6, 0.2, 0.02)
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(6.0, 6.0, 0.1))
-        book = bpy.context.active_object
-        book.scale = (0.04, 0.14, 0.2)
+        board = _box_source("Board", 0.6, 0.2, 0.02, (0.0, 3.0, 0.0))
+        book = _box_source("Book", 0.04, 0.14, 0.2, (6.0, 6.0, 0.0))
         _select([board, crate, book], active=board)
         result = bpy.ops.arrange.stack(mode="SHELF", seed=2)
         assert result == {"FINISHED"}, result

@@ -35,6 +35,23 @@ def _box_source(name, w, d, h):
     return obj
 
 
+def _monkey_source(name, size):
+    """Suzanne source: origin at bottom-center, base at Z=0, off-camera.
+
+    primitive_monkey_add centers the mesh on its own object origin; shift it
+    like _box_source/assets._to_object so the bottom-center convention that
+    item_of/shelf_placements assume for every source holds for her too.
+    """
+    bpy.ops.mesh.primitive_monkey_add(size=size, location=(0, 0, 0))
+    obj = bpy.context.active_object
+    obj.name = name
+    minz = min(v.co.z for v in obj.data.vertices)
+    for v in obj.data.vertices:
+        v.co.z -= minz
+    obj.location = (10.0, 10.0, 0.0)
+    return obj
+
+
 def _fresh():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -83,6 +100,58 @@ def test_stack_on_suzanne_rests_above_head():
         assert z1 >= z0 + 0.06 - 1e-5  # second crate rests on the first
 
 
+def test_shelf_suzanne_nose_does_not_penetrate_next_book():
+    # Direct regression for the reported bug: Suzanne's nose/brow (a
+    # protrusion narrower than the fixed contact_samples ray grid) used to
+    # penetrate the next book by ~12.5 mm because no ray sampling can find
+    # an interior local minimum with no hit/miss transition -- only the
+    # query.overlaps BVH back-off (rays propose, overlap decides) catches
+    # it, since it tests the *real* evaluated mesh, not a sampled proxy.
+    _fresh()
+    board = _cube("Board", (0.8, 0.15, 0.01), (0.35, 0.0, -0.01))
+    _cube("WallL", (0.05, 0.3, 0.5), (-0.025, 0.0, 0.25))  # +X face at x=0
+    # "AAASuzanne" sorts before "Book0" so run_shelf's name-sorted `order`
+    # list has Suzanne at index 0; seed=0 keeps shelf_placements' shuffle at
+    # the identity [0, 1] for n=2 (matches test_shelf_leaning_book_binds_on_
+    # shorter_neighbours_top_edge's seed-0 derivation in tests/test_placing.py),
+    # so Suzanne is placed first and the book's contact cast measures against
+    # her real mesh, not the other way around.
+    suzanne = _monkey_source("AAASuzanne", size=0.22)
+    book = _box_source("Book0", 0.05, 0.14, 0.24)
+    p = ShelfParams(gap=0.002, lean="none", seed=0)
+    res = run_shelf([suzanne, book], board, p)
+    assert len(res.placed) == 2 and res.skipped == []
+
+    # Created duplicates are named f"{prefix}.{n:03d}" in creation order,
+    # which follows shelf_placements' placement order (Suzanne first here,
+    # per the seed-0/name-sort argument above) -- so dups[0] is Suzanne's
+    # duplicate and dups[1] is the book's, confirmed by comparing obj.data
+    # identity against the sources below (not just assumed by position).
+    dups = sorted(
+        (o for o in bpy.data.objects if o.name.startswith("Arrange_shelf.")),
+        key=lambda o: o.name,
+    )
+    assert len(dups) == 2
+    dup_suzanne, dup_book = dups[0], dups[1]
+    assert dup_suzanne.data is suzanne.data
+    assert dup_book.data is book.data
+
+    # Measure exactly like the probe (scratchpad/probe_collisions.py):
+    # the book's -X face plane vs. Suzanne's farthest-+X world vertex,
+    # restricted to the book's own z (and y) band.
+    book_x = dup_book.location.x
+    book_w = 0.05
+    face_x = book_x - book_w / 2
+    book_z0, book_z1 = dup_book.location.z, dup_book.location.z + 0.24
+    mw = dup_suzanne.matrix_world
+    penetration = -math.inf
+    for v in dup_suzanne.data.vertices:
+        wv = mw @ v.co
+        if book_z0 <= wv.z <= book_z1:
+            penetration = max(penetration, wv.x - face_x)
+    assert penetration <= 1e-4, f"Suzanne penetrates the next book by {penetration * 1000:.2f} mm"
+
+
 def test_rerun_reuses_objects_and_trims_excess():
     _fresh()
     counter = _cube("Counter", (1.0, 1.0, 0.1), (0.0, 0.0, 0.05))
@@ -108,6 +177,7 @@ def test_item_of_includes_scale():
 def main():
     test_conformance_shelf_matches_boxworld()
     test_stack_on_suzanne_rests_above_head()
+    test_shelf_suzanne_nose_does_not_penetrate_next_book()
     test_rerun_reuses_objects_and_trims_excess()
     test_item_of_includes_scale()
     print("OK support_bvh")
