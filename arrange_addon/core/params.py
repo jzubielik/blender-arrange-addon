@@ -64,6 +64,51 @@ class RadialParams:
 
 
 @dataclass(frozen=True)
+class StackParams:
+    count: int = 5
+    jitter: float = 0.0  # m, max random XY offset per element (seeded)
+    foot_samples: int = 3  # N×N footprint sampling for drop casts
+    max_support_tilt: float = 15.0  # deg, fitted support-plane tilt above which we skip
+    center_x: float | None = None  # m, stack centre; None = target bbox centre
+    center_y: float | None = None
+    seed: int = 0
+
+    def validate(self, name: str) -> None:
+        if self.count < 1:
+            raise ParamsError(f"{name}.count must be >= 1, got {self.count}")
+        if self.jitter < 0:
+            raise ParamsError(f"{name}.jitter must be >= 0, got {self.jitter}")
+        if self.foot_samples < 2:
+            raise ParamsError(f"{name}.foot_samples must be >= 2, got {self.foot_samples}")
+        if not 0 < self.max_support_tilt < 90:
+            raise ParamsError(
+                f"{name}.max_support_tilt must be in (0, 90), got {self.max_support_tilt}"
+            )
+
+
+@dataclass(frozen=True)
+class ShelfParams:
+    gap: float = 0.002  # m between neighbours; 0 = touching
+    lean_angle: float = 12.0  # deg
+    lean: str = "last"  # none | last | every_n
+    lean_every: int = 4
+    contact_samples: int = 4  # N×N face sampling (corners added) for contact casts
+    seed: int = 0
+
+    def validate(self, name: str) -> None:
+        if self.gap < 0:
+            raise ParamsError(f"{name}.gap must be >= 0, got {self.gap}")
+        if not 0 <= self.lean_angle < 90:
+            raise ParamsError(f"{name}.lean_angle must be in [0, 90), got {self.lean_angle}")
+        if self.lean not in ("none", "last", "every_n"):
+            raise ParamsError(f"{name}.lean must be none|last|every_n, got {self.lean!r}")
+        if self.lean_every < 2:
+            raise ParamsError(f"{name}.lean_every must be >= 2, got {self.lean_every}")
+        if self.contact_samples < 2:
+            raise ParamsError(f"{name}.contact_samples must be >= 2, got {self.contact_samples}")
+
+
+@dataclass(frozen=True)
 class RenderParams:
     resolution_x: int = 1920
     resolution_y: int = 1080
