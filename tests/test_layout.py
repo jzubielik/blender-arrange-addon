@@ -91,3 +91,10 @@ def test_placement_is_frozen():
     p = Placement(position=(0, 0, 0), yaw=0.0)
     with pytest.raises(Exception):
         p.yaw = 1.0
+
+
+def test_placement_tilt_defaults_to_zero():
+    p = Placement(position=(1.0, 2.0, 3.0), yaw=0.5)
+    assert p.tilt == 0.0
+    leaned = Placement(position=(0.0, 0.0, 0.0), tilt=-0.2)
+    assert leaned.tilt == -0.2 and leaned.yaw == 0.0

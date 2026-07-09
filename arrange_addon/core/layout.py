@@ -19,6 +19,7 @@ from .params import CurveParams, GridParams, ParamsError, RadialParams
 class Placement:
     position: tuple[float, float, float]
     yaw: float = 0.0
+    tilt: float = 0.0  # rad, rotation around Y before yaw (euler XYZ (0, tilt, yaw)); shelf lean
 
 
 def grid_placements(width: float, depth: float, z: float, p: GridParams) -> list[Placement]:

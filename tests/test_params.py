@@ -10,6 +10,8 @@ from arrange_addon.core.params import (
     GridParams,
     ParamsError,
     RadialParams,
+    StackParams,
+    ShelfParams,
 )
 
 
@@ -68,3 +70,41 @@ def test_curve_validation():
 def test_radial_validation():
     with pytest.raises(ParamsError, match="bottles.radius"):
         RadialParams(radius=0.0).validate("bottles")
+
+
+def test_stack_params_defaults_valid():
+    p = StackParams()
+    p.validate("stack")
+    assert (p.count, p.foot_samples, p.max_support_tilt) == (5, 3, 15.0)
+    assert p.center_x is None and p.center_y is None
+
+
+def test_stack_params_rejects_bad_values():
+    for bad in (
+        StackParams(count=0),
+        StackParams(jitter=-0.1),
+        StackParams(foot_samples=1),
+        StackParams(max_support_tilt=0.0),
+        StackParams(max_support_tilt=90.0),
+    ):
+        with pytest.raises(ParamsError):
+            bad.validate("stack")
+
+
+def test_shelf_params_defaults_valid():
+    p = ShelfParams()
+    p.validate("shelf")
+    assert (p.gap, p.lean_angle, p.lean, p.lean_every) == (0.002, 12.0, "last", 4)
+
+
+def test_shelf_params_rejects_bad_values():
+    for bad in (
+        ShelfParams(gap=-0.01),
+        ShelfParams(lean_angle=-1.0),
+        ShelfParams(lean_angle=90.0),
+        ShelfParams(lean="sometimes"),
+        ShelfParams(lean_every=1),
+        ShelfParams(contact_samples=1),
+    ):
+        with pytest.raises(ParamsError):
+            bad.validate("shelf")
