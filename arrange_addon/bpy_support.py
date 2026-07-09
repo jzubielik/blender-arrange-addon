@@ -18,7 +18,7 @@ to `Arrange_<mode>` points objects, so v1 instances are invisible to casts
 from __future__ import annotations
 
 import bpy
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 from .core.instancing import bbox_top_frame
@@ -86,6 +86,57 @@ class BVHSupportQuery:
             if best is None or dist < best.distance:
                 best = Hit(point=tuple(world_loc), normal=tuple(world_normal), distance=dist)
         return best
+
+    def overlaps(self, index: int, position: Vec3, yaw: float, tilt: float) -> bool:
+        """Would item `index` at this transform intersect any existing geometry?
+
+        Builds the candidate's evaluated mesh (depsgraph-evaluated, same
+        source used by add_item) transformed exactly as add_item would place
+        it, but lifted 1e-4 m in Z: a base resting exactly coplanar on a
+        shelf board would otherwise register as a false-positive overlap
+        from the two faces sharing the same plane.
+
+        Deliberately done entirely in *world* space, unlike cast()'s
+        per-object local-space convention: BVHTree.overlap needs both trees
+        in one shared coordinate frame (there is no per-call transform), and
+        re-expressing the candidate into each stored object's own local
+        space (rebuilding a fresh BVHTree there every check) was measured to
+        occasionally disagree with an equivalent world-space comparison by a
+        few tenths of a mm for a rotated, many-triangle (beveled) mesh at
+        near-zero clearance — a real discrepancy in Blender's BVH overlap
+        for that combination, not just a rounding wobble an epsilon margin
+        can paper over (raising BVHTree's own epsilon on both sides up to
+        2 mm did not change the result in the case that surfaced this).
+        World space sidesteps it entirely: every stored static/placed object
+        is re-evaluated and rebuilt in world space fresh on each call
+        (books are cheap meshes; this scene is small), matching the
+        independent world-space measurement that is authoritative.
+        """
+        src = self._sources[index]
+        dg = bpy.context.evaluated_depsgraph_get()
+        eval_obj = src.evaluated_get(dg)
+        mesh = eval_obj.to_mesh()
+        lifted = (position[0], position[1], position[2] + 1e-4)
+        world_xform = (
+            Matrix.Translation(Vector(lifted))
+            @ Euler((0.0, tilt, yaw), "XYZ").to_matrix().to_4x4()
+            @ Matrix.Diagonal(Vector((*src.scale, 1.0)))
+        )
+        world_verts = [world_xform @ v.co for v in mesh.vertices]
+        polys = [list(p.vertices) for p in mesh.polygons]
+        eval_obj.to_mesh_clear()
+        candidate_tree = BVHTree.FromPolygons(world_verts, polys)
+        for _tree, obj in self._trees:
+            other_eval = obj.evaluated_get(dg)
+            other_mesh = other_eval.to_mesh()
+            mw = obj.matrix_world
+            other_world_verts = [mw @ v.co for v in other_mesh.vertices]
+            other_polys = [list(p.vertices) for p in other_mesh.polygons]
+            other_eval.to_mesh_clear()
+            other_tree = BVHTree.FromPolygons(other_world_verts, other_polys)
+            if other_tree.overlap(candidate_tree):
+                return True
+        return False
 
     def add_item(self, index: int, position: Vec3, yaw: float, tilt: float) -> None:
         src = self._sources[index]
